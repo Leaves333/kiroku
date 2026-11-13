@@ -6,7 +6,9 @@ let read_lines file =
   |> List.filter (fun line -> line <> "")
   |> List.map String.trim
 
-let read () = read_lines todo_file_path |> List.filter_map Task.parse
+let read () =
+  read_lines todo_file_path
+  |> List.filter_map (fun line -> Task.parse (Task.Id.generate ()) line)
 
 let write_lines file lines =
   let data = String.concat "\n" lines in

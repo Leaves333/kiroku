@@ -148,7 +148,7 @@ let test_read_missing_file () =
 
 (* write *)
 
-let task_of_line line = Option.get (Task.parse line)
+let task_of_line line = Option.get (Task.parse (Task.Id.generate ()) line)
 
 let test_write_serializes_tasks () =
   with_temp_cwd (fun _ ->

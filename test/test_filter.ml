@@ -34,7 +34,7 @@ let test_pattern_longer_than_line () =
 let test_treats_pattern_literally () =
   check_filtered "dot is literal" [ "a.b" ] "." [ "a.b"; "ab" ]
 
-let task_of_line line = Option.get (Task.parse line)
+let task_of_line line = Option.get (Task.parse (Task.Id.generate ()) line)
 
 let check_filtered_tasks name expected pattern lines =
   Alcotest.(check (list string))

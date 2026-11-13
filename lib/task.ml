@@ -2,6 +2,16 @@ module Status = struct
   type t = Active | Completed of Date.t | Archived of Date.t
 end
 
+module Id = struct
+  type t = int
+
+  let next_id = ref 0
+
+  let generate () =
+    incr next_id;
+    !next_id
+end
+
 module Marker = struct
   type t = Active | Completed | Archived
 
@@ -31,6 +41,7 @@ let status_to_string = function
       Printf.sprintf "%c %s" c (Date.to_string date)
 
 type t = {
+  id : Id.t;
   status : Status.t;
   priority : char option;
   due_date : Date.t option; (* due:yyyy-mm-dd *)
@@ -103,7 +114,7 @@ let parse_due_date line =
         Some (Some date, remaining)
 
 (* parses a whole line as a task *)
-let parse line =
+let parse id line =
   let line = String.trim line in
   if line = "" then None
   else
@@ -111,7 +122,7 @@ let parse line =
     let* status, remaining = parse_status line in
     let* priority, remaining = parse_priority remaining in
     let* due_date, remaining = parse_due_date remaining in
-    Some { status; priority; due_date; description = remaining }
+    Some { id; status; priority; due_date; description = remaining }
 
 let compare_by_priority (a : t) (b : t) =
   match (a.priority, b.priority) with

@@ -3,7 +3,7 @@ open Kiroku
 let make_date year month day = Date.{ year; month; day }
 
 let make_task ?priority ?due_date status description =
-  Task.{ status; priority; due_date; description }
+  Task.{ id = Task.Id.generate (); status; priority; due_date; description }
 
 let check_date_to_string name expected date =
   Alcotest.(check string) name expected (Date.to_string date)
@@ -98,10 +98,11 @@ let status_testable =
           Format.fprintf fmt "Archived %s" (Date.to_string date))
     ( = )
 
+(* ids are minted at load time and differ per parse, so compare tasks without them *)
 let task_testable =
   Alcotest.testable
     (fun fmt task -> Format.pp_print_string fmt (Task.to_string task))
-    ( = )
+    (fun a b -> Task.{ a with id = 0 } = Task.{ b with id = 0 })
 
 let check_parsed_date name expected line =
   Alcotest.(check (option date_testable)) name expected (Date.parse line)
@@ -119,7 +120,8 @@ let check_parsed_priority name expected line =
     name expected (Task.parse_priority line)
 
 let check_parsed_task name expected line =
-  Alcotest.(check (option task_testable)) name expected (Task.parse line)
+  Alcotest.(check (option task_testable)) name expected
+    (Task.parse (Task.Id.generate ()) line)
 
 let test_parse_date_valid () =
   check_parsed_date "parses a date" (Some (make_date 2026 8 24)) "2026-08-24"
