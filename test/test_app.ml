@@ -16,7 +16,8 @@ let with_temp_dir f =
       Unix.rmdir dir)
     (fun () -> f dir)
 
-(* App.visible_tasks reads the hardcoded todo.txt path, so tests run in a temp cwd. *)
+(* App.visible_tasks reads the App.tasks Lwd var, which is initialised from the
+   hardcoded todo.txt path, so tests run in a temp cwd to keep that read safe. *)
 let with_temp_cwd f =
   let original = Sys.getcwd () in
   with_temp_dir (fun dir ->
@@ -26,73 +27,70 @@ let with_temp_cwd f =
 let make_state pattern =
   State.{ focus = Task; task_index = 0; filter_pattern = pattern }
 
-let visible_lines pattern =
+let parse_tasks lines =
+  List.filter_map (fun line -> Task.parse (Task.Id.generate ()) line) lines
+
+let set_tasks tasks = Lwd.set App.tasks tasks
+
+let visible_lines tasks pattern =
+  set_tasks (parse_tasks tasks);
   App.visible_tasks (make_state pattern) |> List.map Task.to_string
 
-let check_visible name expected pattern =
-  Alcotest.(check (list string)) name expected (visible_lines pattern)
+let check_visible name expected tasks pattern =
+  Alcotest.(check (list string)) name expected (visible_lines tasks pattern)
 
 (* visible_tasks *)
 
 let test_visible_tasks_sorts_by_priority () =
-  with_temp_cwd (fun _ ->
-      write_file Todo_file.todo_file_path "no priority\n(B) medium\n(A) high\n";
-      check_visible "prioritised tasks come first"
-        [ "(A) high"; "(B) medium"; "no priority" ]
-        "")
+  check_visible "prioritised tasks come first"
+    [ "(A) high"; "(B) medium"; "no priority" ]
+    [ "no priority"; "(B) medium"; "(A) high" ]
+    ""
 
 let test_visible_tasks_keeps_order_for_equal_priority () =
-  with_temp_cwd (fun _ ->
-      write_file Todo_file.todo_file_path "first\nsecond\nthird\n";
-      check_visible "stable when priorities are equal"
-        [ "first"; "second"; "third" ]
-        "")
+  check_visible "stable when priorities are equal"
+    [ "first"; "second"; "third" ]
+    [ "first"; "second"; "third" ]
+    ""
 
 let test_visible_tasks_filters_by_description () =
-  with_temp_cwd (fun _ ->
-      write_file Todo_file.todo_file_path "buy milk\nsell milk\nwash car\n";
-      check_visible "matches description" [ "buy milk" ] "buy")
+  check_visible "matches description" [ "buy milk" ]
+    [ "buy milk"; "sell milk"; "wash car" ]
+    "buy"
 
 let test_visible_tasks_filters_by_priority () =
-  with_temp_cwd (fun _ ->
-      write_file Todo_file.todo_file_path "(A) one\n(B) two\n(C) three\n";
-      check_visible "matches priority marker" [ "(B) two" ] "(B)")
+  check_visible "matches priority marker" [ "(B) two" ]
+    [ "(A) one"; "(B) two"; "(C) three" ]
+    "(B)"
 
 let test_visible_tasks_filters_by_due_date () =
-  with_temp_cwd (fun _ ->
-      write_file Todo_file.todo_file_path
-        "due:2026-08-26 buy milk\nno due date\n";
-      check_visible "matches due date"
-        [ "due:2026-08-26 buy milk" ]
-        "due:2026-08-26")
+  check_visible "matches due date" [ "due:2026-08-26 buy milk" ]
+    [ "due:2026-08-26 buy milk"; "no due date" ]
+    "due:2026-08-26"
 
 let test_visible_tasks_filters_by_status () =
-  with_temp_cwd (fun _ ->
-      write_file Todo_file.todo_file_path "x 2026-08-24 done\nstill active\n";
-      check_visible "matches completion status" [ "x 2026-08-24 done" ]
-        "x 2026-08-24")
+  check_visible "matches completion status" [ "x 2026-08-24 done" ]
+    [ "x 2026-08-24 done"; "still active" ]
+    "x 2026-08-24"
 
 let test_visible_tasks_filters_and_sorts () =
-  with_temp_cwd (fun _ ->
-      write_file Todo_file.todo_file_path
-        "(C) buy milk\n(B) buy bread\n(A) wash car\n";
-      check_visible "filters then sorts by priority"
-        [ "(B) buy bread"; "(C) buy milk" ]
-        "buy")
+  check_visible "filters then sorts by priority"
+    [ "(B) buy bread"; "(C) buy milk" ]
+    [ "(C) buy milk"; "(B) buy bread"; "(A) wash car" ]
+    "buy"
 
 let test_visible_tasks_empty_file () =
-  with_temp_cwd (fun _ ->
-      write_file Todo_file.todo_file_path "";
-      check_visible "empty file has no tasks" [] "")
+  check_visible "empty file has no tasks" [] [] ""
 
 let test_visible_tasks_ignores_invalid_lines () =
-  with_temp_cwd (fun _ ->
-      write_file Todo_file.todo_file_path "due:not-a-date\n\nbuy milk\n   \n";
-      check_visible "keeps only valid tasks" [ "buy milk" ] "")
+  check_visible "keeps only valid tasks" [ "buy milk" ]
+    [ "due:not-a-date"; ""; "buy milk"; "   " ]
+    ""
 
 (* task_max_index *)
 
 let check_max_index name expected pattern =
+  set_tasks (Todo_file.read ());
   Alcotest.(check int) name expected (App.task_max_index (make_state pattern))
 
 let test_task_max_index_empty () =

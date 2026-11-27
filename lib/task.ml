@@ -130,3 +130,9 @@ let compare_by_priority (a : t) (b : t) =
   | Some _, None -> -1
   | None, Some _ -> 1
   | None, None -> 0
+
+let toggle_done (task : t) =
+  match task.status with
+  | Status.Active -> { task with status = Status.Completed (Date.today ()) }
+  | Status.Completed date -> { task with status = Status.Active }
+  | Status.Archived _ -> task (* ignore on archived tasks *)

@@ -8,3 +8,7 @@ let to_string date =
 let parse str =
   Scanf.sscanf_opt str "%04d-%02d-%02d%!" (fun year month day ->
       { year; month; day })
+
+let today () =
+  let tm = Unix.localtime (Unix.time ()) in
+  { year = 1900 + tm.tm_year; month = 1 + tm.tm_mon; day = tm.tm_mday }
