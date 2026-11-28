@@ -9,8 +9,8 @@ let task_focus = Focus.make ()
 let filter_focus = Focus.make ()
 let state = Lwd.var { focus = Task; task_index = 0; filter_pattern = "" }
 
-(* add todo file contents as part of the dependency graph for Lwd;
-   a missing todo.txt (e.g. first run) is treated as an empty list *)
+(* add todo file contents as part of the dependency graph for Lwd.
+   missing todo.txt is treated as an empty list *)
 let initial_tasks () = try Todo_file.read () with Sys_error _ -> []
 let tasks = Lwd.var (initial_tasks ())
 

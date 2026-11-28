@@ -280,6 +280,51 @@ let test_parse_task_roundtrip () =
         (Some task) (Task.to_string task))
     tasks
 
+(* toggling done *)
+
+let check_status name expected status =
+  Alcotest.(check status_testable) name expected status
+
+let test_toggle_done_active_becomes_completed () =
+  let task = make_task Task.Status.Active "buy milk" in
+  check_status "active becomes completed today"
+    (Task.Status.Completed (Date.today ()))
+    (Task.toggle_done task).Task.status
+
+let test_toggle_done_completed_becomes_active () =
+  let task =
+    make_task (Task.Status.Completed (make_date 2026 8 24)) "buy milk"
+  in
+  check_status "completed becomes active" Task.Status.Active
+    (Task.toggle_done task).Task.status
+
+let test_toggle_done_archived_unchanged () =
+  let task =
+    make_task (Task.Status.Archived (make_date 2026 8 24)) "old task"
+  in
+  Alcotest.(check task_testable) "archived task untouched" task
+    (Task.toggle_done task)
+
+let test_toggle_done_active_roundtrip () =
+  let task = make_task Task.Status.Active "buy milk" in
+  let toggled = Task.toggle_done (Task.toggle_done task) in
+  check_status "toggling twice returns to active" Task.Status.Active
+    toggled.Task.status
+
+let test_toggle_done_preserves_other_fields () =
+  let task =
+    make_task ~priority:'A' ~due_date:(make_date 2026 8 26) Task.Status.Active
+      "buy milk"
+  in
+  let expected =
+    make_task ~priority:'A' ~due_date:(make_date 2026 8 26)
+      (Task.Status.Completed (Date.today ())) "buy milk"
+  in
+  Alcotest.(check task_testable)
+    "priority, due date and description kept" expected
+    (Task.toggle_done task);
+  Alcotest.(check int) "id kept" task.Task.id (Task.toggle_done task).Task.id
+
 let suites =
   [
     ( "date_to_string",
@@ -377,5 +422,18 @@ let suites =
           test_parse_task_invalid_priority;
         Alcotest.test_case "round-trips to_string" `Quick
           test_parse_task_roundtrip;
+      ] );
+    ( "toggle_done",
+      [
+        Alcotest.test_case "active becomes completed" `Quick
+          test_toggle_done_active_becomes_completed;
+        Alcotest.test_case "completed becomes active" `Quick
+          test_toggle_done_completed_becomes_active;
+        Alcotest.test_case "archived unchanged" `Quick
+          test_toggle_done_archived_unchanged;
+        Alcotest.test_case "active round-trips" `Quick
+          test_toggle_done_active_roundtrip;
+        Alcotest.test_case "preserves other fields" `Quick
+          test_toggle_done_preserves_other_fields;
       ] );
   ]
